@@ -2,7 +2,8 @@ import Groq from "groq-sdk";
 import express from "express";
 import dotenv from "dotenv";
 import joi from "joi";
-dotenv.config();
+import redis from "./redis.js";
+dotenv.config({ quiet: true });
 
 const app = express();
 
@@ -23,8 +24,6 @@ const userQuerySchema = joi.object({
   }),
 });
 
-let session = {};
-
 app.post("/query", async (req, res) => {
   try {
     let { error, value } = userQuerySchema.validate(req.body);
@@ -34,27 +33,56 @@ app.post("/query", async (req, res) => {
       throw err;
     }
 
-    if (session[value.sessionId]) {
-      session[value.sessionId].push({ role: "user", content: value.query });
+    let fetchUserHistory = await redis.get(value.sessionId);
+    let parsedUserHistory;
+    if (!fetchUserHistory) {
+     await redis.set(
+        value.sessionId,
+        JSON.stringify([
+          {
+            role: "system",
+            content:
+              "Answer only to Software or Code related queries,politely reject if not",
+          },
+          {
+            role: "user",
+            content: value.query,
+          },
+        ]),
+        "EX",
+        600,
+      );
     } else {
-      session[value.sessionId] = [
-        {
-          role: "system",
-          content:
-            "Answer only to Software or Code related queries,politely reject if not",
-        },
-        { role: "user", content: value.query },
-      ];
+       parsedUserHistory = JSON.parse(fetchUserHistory);
+      parsedUserHistory.push({ role: "user", content: value.query });
+      console.log(parsedUserHistory)
+      await redis.set(
+        value.sessionId,
+        JSON.stringify([
+          parsedUserHistory
+        ]),
+        "EX",
+        600,
+      );
     }
+
     const response = await groq.chat.completions.create({
-      messages: session[value.sessionId],
+      messages: JSON.parse(await redis.get(value.sessionId)),
       model: "llama-3.1-8b-instant",
     });
 
-    session[value.sessionId].push({
-      role: "assistant",
-      content: response.choices[0].message.content,
-    });
+    fetchUserHistory = await redis.get(value.sessionId)
+    parsedUserHistory = JSON.parse(fetchUserHistory);
+   parsedUserHistory.push(response.choices[0].message)
+
+  await redis.set(
+        value.sessionId,
+        JSON.stringify([
+          parsedUserHistory
+        ]),
+        "EX",
+        600,
+      );
     res.status(200).json({
       result: response.choices[0].message.content,
     });
