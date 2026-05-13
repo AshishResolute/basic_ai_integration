@@ -55,12 +55,9 @@ app.post("/query", async (req, res) => {
     } else {
        parsedUserHistory = JSON.parse(fetchUserHistory);
       parsedUserHistory.push({ role: "user", content: value.query });
-      console.log(parsedUserHistory)
       await redis.set(
         value.sessionId,
-        JSON.stringify([
-          parsedUserHistory
-        ]),
+        JSON.stringify(parsedUserHistory),
         "EX",
         600,
       );
@@ -77,9 +74,9 @@ app.post("/query", async (req, res) => {
 
   await redis.set(
         value.sessionId,
-        JSON.stringify([
+        JSON.stringify(
           parsedUserHistory
-        ]),
+        ),
         "EX",
         600,
       );
