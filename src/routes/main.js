@@ -34,52 +34,37 @@ app.post("/query", async (req, res) => {
     }
 
     let fetchUserHistory = await redis.get(value.sessionId);
-    let parsedUserHistory;
+    let parsedUserHistory,newChat;
     if (!fetchUserHistory) {
-     await redis.set(
-        value.sessionId,
-        JSON.stringify([
-          {
-            role: "system",
-            content:
-              "Answer only to Software or Code related queries,politely reject if not",
-          },
-          {
-            role: "user",
-            content: value.query,
-          },
-        ]),
-        "EX",
-        600,
-      );
+       newChat = [
+        {
+          role: "system",
+          content: "Answer only to code or software related queries",
+        },
+        {
+          role: "user",
+          content: value.query,
+        },
+      ];
     } else {
-       parsedUserHistory = JSON.parse(fetchUserHistory);
+      parsedUserHistory = JSON.parse(fetchUserHistory);
       parsedUserHistory.push({ role: "user", content: value.query });
-      await redis.set(
-        value.sessionId,
-        JSON.stringify(parsedUserHistory),
-        "EX",
-        600,
-      );
     }
 
     const response = await groq.chat.completions.create({
-      messages: JSON.parse(await redis.get(value.sessionId)),
+      messages: newChat||parsedUserHistory,
       model: "llama-3.1-8b-instant",
     });
 
-    fetchUserHistory = await redis.get(value.sessionId)
-    parsedUserHistory = JSON.parse(fetchUserHistory);
-   parsedUserHistory.push(response.choices[0].message)
+    if(newChat) newChat.push(response.choices[0].message)
+    else parsedUserHistory.push(response.choices[0].message);
 
-  await redis.set(
-        value.sessionId,
-        JSON.stringify(
-          parsedUserHistory
-        ),
-        "EX",
-        600,
-      );
+    await redis.set(
+      value.sessionId,
+      JSON.stringify(newChat||parsedUserHistory),
+      "EX",
+      600,
+    );
     res.status(200).json({
       result: response.choices[0].message.content,
     });
