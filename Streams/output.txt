@@ -1,0 +1,10 @@
+THIS IS AN SAMPLE FILE TO TEST STREAMING IN NODE.JS,WE WILL LEARN HOW TO READ THE DATA IN CHUNKS.
+
+. In a Readable Stream
+The highWaterMark specifies the maximum amount of data the stream will read ahead from the source (like a file) into its internal buffer.
+
+Default size: 16 KB (or 16,384 bytes) for normal streams. For object mode streams, it defaults to 16 objects.
+
+Once the internal buffer fills up to 16 KB, the stream pauses reading from the source.
+
+As your code consumes the data (e.g., you process it or pipe it elsewhere), the buffer empties. Once it drops below the threshold, the stream resumes reading from the source.
