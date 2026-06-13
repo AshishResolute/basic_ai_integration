@@ -54,7 +54,14 @@ app.post("/query", async (req, res) => {
     const response = await groq.chat.completions.create({
       messages: newChat||parsedUserHistory,
       model: "llama-3.1-8b-instant",
+      stream:true//to stream the chunks
     });
+
+    for await(const chunk of response)
+    {
+      console.log(chunk.choices[0].delta.content)
+    }
+
 
     if(newChat) newChat.push(response.choices[0].message)
     else parsedUserHistory.push(response.choices[0].message);
