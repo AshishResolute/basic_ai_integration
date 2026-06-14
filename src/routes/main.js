@@ -25,6 +25,7 @@ const userQuerySchema = joi.object({
 });
 
 app.post("/query", async (req, res) => {
+  res.setHeader('Content-Type','text/event-stream')
   try {
     let { error, value } = userQuerySchema.validate(req.body);
     if (error) {
@@ -59,9 +60,16 @@ app.post("/query", async (req, res) => {
 
     for await(const chunk of response)
     {
-      console.log(chunk.choices[0].delta.content)
+      if(chunk.choices[0]?.delta?.content) {
+        // process.stdout.write(chunk.choices[0].delta.content)
+        //standard sse format
+       res.write(`data: ${chunk.choices[0].delta.content+`\n\n`}`)
+      // res.write(chunk.choices[0].delta.content)
+      }
+      // let content = chunk.choices[0]?.delta?.content
+      // if(content )res.write(content)
     }
-
+    res.end()
 
     if(newChat) newChat.push(response.choices[0].message)
     else parsedUserHistory.push(response.choices[0].message);
@@ -72,9 +80,10 @@ app.post("/query", async (req, res) => {
       "EX",
       600,
     );
-    res.status(200).json({
-      result: response.choices[0].message.content,
-    });
+
+    // res.status(200).json({
+    //   result: response.choices[0].message.content,
+    // });
   } catch (error) {
     console.error(`Error:${error.message}`);
     res.status(error.status || 500).json({ Error: error.message });
